@@ -1,0 +1,62 @@
+-- palofsc: Aimbot (Hold E) с визуализацией FOV и постоянным ESP
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+-- Настройка ESP (Highlight)
+local function applyESP(character)
+    if not character:FindFirstChild("ESP_Highlight") then
+        local highlight = Instance.new("Highlight")
+        highlight.Name = "ESP_Highlight"
+        highlight.Parent = character
+        highlight.FillTransparency = 0.5
+        highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+    end
+end
+
+-- Инициализация ESP для существующих игроков
+for _, player in pairs(Players:GetPlayers()) do
+    if player.Character then applyESP(player.Character) end
+    player.CharacterAdded:Connect(applyESP)
+end
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(applyESP)
+end)
+
+-- Настройка FOV Circle
+local fovCircle = Drawing.new("Circle")
+fovCircle.Thickness = 1
+fovCircle.NumSides = 100
+fovCircle.Radius = 225
+fovCircle.Filled = false
+fovCircle.Color = Color3.fromRGB(255, 255, 255)
+fovCircle.Visible = true
+
+-- Логика Aimbot (Hold)
+RunService.RenderStepped:Connect(function()
+    fovCircle.Position = UserInputService:GetMouseLocation()
+    
+    -- Проверка удержания клавиши E
+    if UserInputService:IsKeyDown(Enum.KeyCode.E) then
+        local closestPlayer = nil
+        local shortestDistance = 225
+
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(player.Character.Head.Position)
+                local dist = (Vector2.new(screenPos.X, screenPos.Y) - UserInputService:GetMouseLocation()).Magnitude
+                
+                if onScreen and dist < shortestDistance then
+                    closestPlayer = player
+                    shortestDistance = dist
+                end
+            end
+        end
+
+        if closestPlayer and closestPlayer.Character:FindFirstChild("Head") then
+            Camera.CFrame = CFrame.new(Camera.CFrame.Position, closestPlayer.Character.Head.Position)
+        end
+    end
+end)
